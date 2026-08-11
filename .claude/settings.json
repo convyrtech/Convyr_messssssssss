@@ -1,0 +1,24 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./node_modules/**)",
+      "Read(./.env*)",
+      "Read(./dist/**)",
+      "Read(./build/**)",
+      "Edit(./.env*)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo '⚠️ POST-COMPACTION RECOVERY: Re-read CLAUDE.md, activate Serena (D:/мессенджер), read session-state memory, run ToolSearch for tavily+serena+context7. DO NOT SKIP THIS.'"
+          }
+        ]
+      }
+    ]
+  }
+}
