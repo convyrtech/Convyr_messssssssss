@@ -1,0 +1,77 @@
+# Caddy reverse proxy for Convyr Messenger
+
+# Global security headers
+(security_headers) {
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(self), microphone=(self), geolocation=()"
+		-Server
+	}
+}
+
+# Matrix homeserver API
+matrix.prsloy.ru {
+	import security_headers
+
+	# Block admin API from external access
+	respond /_synapse/admin/* "Forbidden" 403
+
+	# Client-Server API + federation OpenID endpoint
+	reverse_proxy /_matrix/* synapse:8008
+	reverse_proxy /_synapse/client/* synapse:8008
+
+	# Health check
+	respond /health 200
+}
+
+# Element Web client
+chat.prsloy.ru {
+	import security_headers
+	# Override X-Frame-Options for Element (needs framing for widgets/calls)
+	header X-Frame-Options "SAMEORIGIN"
+
+	reverse_proxy element:80
+}
+
+# LiveKit — MatrixRTC backend for voice/video calls
+# Served on matrix.prsloy.ru to avoid CORS (same-origin for Element Web well-known)
+livekit.prsloy.ru {
+	# JWT service — MatrixRTC authorization (lk-jwt-service handles CORS itself)
+	handle_path /livekit/jwt/* {
+		reverse_proxy lk-jwt-service:8080
+	}
+
+	# LiveKit SFU — WebSocket signaling
+	handle_path /livekit/sfu/* {
+		reverse_proxy livekit:7880
+	}
+
+	# Fallback for bare /livekit/sfu without trailing slash
+	handle_path /livekit/sfu {
+		reverse_proxy livekit:7880
+	}
+}
+
+# Well-known delegation (root domain)
+prsloy.ru {
+	import security_headers
+
+	# Matrix well-known files (client + server discovery)
+	handle /.well-known/matrix/* {
+		uri strip_prefix /.well-known
+		root * /srv/well-known
+		file_server
+		header Content-Type application/json
+		header Access-Control-Allow-Origin *
+		header Access-Control-Allow-Methods "GET, OPTIONS"
+		header Access-Control-Allow-Headers "X-Requested-With, Content-Type, Authorization"
+	}
+
+	# Default: redirect to Element Web
+	handle {
+		redir https://chat.prsloy.ru{uri} permanent
+	}
+}

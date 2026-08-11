@@ -1,0 +1,130 @@
+# Synapse homeserver configuration for prsloy.ru
+# Phase 1+2: Chat + Voice/Video Calls (no federation)
+# NOTE: This is a TEMPLATE. deploy.sh runs envsubst to inject secrets.
+
+server_name: "prsloy.ru"
+pid_file: /data/homeserver.pid
+public_baseurl: "https://matrix.prsloy.ru/"
+serve_server_wellknown: false
+
+# Listeners — client API + OpenID (required for lk-jwt-service token verification)
+listeners:
+  - port: 8008
+    tls: false
+    type: http
+    x_forwarded: true
+    bind_addresses: ["0.0.0.0"]
+    resources:
+      - names: [client, openid]
+        compress: false
+
+# Database — PostgreSQL (required for Sliding Sync)
+database:
+  name: psycopg2
+  args:
+    user: "${POSTGRES_USER}"
+    password: "${POSTGRES_PASSWORD}"
+    database: "${POSTGRES_DB}"
+    host: "postgres"
+    port: 5432
+    cp_min: 2
+    cp_max: 10
+
+# Media
+media_store_path: /data/media_store
+max_upload_size: 100M
+url_preview_enabled: true
+url_preview_ip_range_blacklist:
+  - "127.0.0.0/8"
+  - "10.0.0.0/8"
+  - "172.16.0.0/12"
+  - "192.168.0.0/16"
+  - "100.64.0.0/10"
+  - "192.0.0.0/24"
+  - "169.254.0.0/16"
+  - "::1/128"
+  - "fe80::/10"
+  - "fc00::/7"
+
+media_retention:
+  remote_media_lifetime: 90d
+
+# Registration — token-based only
+enable_registration: true
+registration_requires_token: true
+registration_shared_secret: "${SYNAPSE_REGISTRATION_SHARED_SECRET}"
+
+# Security — secrets injected via envsubst
+macaroon_secret_key: "${SYNAPSE_MACAROON_SECRET_KEY}"
+form_secret: "${SYNAPSE_FORM_SECRET}"
+signing_key_path: "/data/prsloy.ru.signing.key"
+
+# Privacy
+enable_3pid_lookup: false
+request_token_inhibit_3pid_errors: true
+report_stats: false
+allow_public_rooms_over_federation: false
+
+# Federation — FULLY DISABLED (private server)
+federation_domain_whitelist: []
+
+# User directory — only show users in shared rooms
+user_directory:
+  enabled: true
+  search_all_users: false
+
+# Auto-join rooms for new users
+auto_join_rooms:
+  - "#general:prsloy.ru"
+  - "#random:prsloy.ru"
+autocreate_auto_join_rooms: true
+autocreate_auto_join_room_preset: "trusted_private_chat"
+auto_join_mxid_localpart: "paxalb"
+auto_join_rooms_for_guests: false
+
+# Performance tuning for 2 GB RAM
+caches:
+  global_factor: 0.5
+
+# Key backup (E2EE recovery)
+suppress_key_server_warning: true
+
+# Rate limiting
+rc_registration:
+  per_second: 0.05
+  burst_count: 3
+
+# Trusted key servers (none — we don't federate)
+trusted_key_servers: []
+
+# TURN server — required by Element Web to pass VoIP readiness check
+# Actual call media goes through LiveKit's built-in TURN (ports 7881/7882)
+turn_uris:
+  - "turn:turn.matrix.org?transport=udp"
+  - "turn:turn.matrix.org?transport=tcp"
+turn_shared_secret: "${TURN_SHARED_SECRET}"
+turn_user_lifetime: 86400000
+turn_allow_guests: false
+
+# MatrixRTC / Element Call support
+experimental_features:
+  # MSC3266: Room summary API (knocking over federation)
+  msc3266_enabled: true
+  # MSC4222: sync v2 state_after (reliable room state tracking)
+  msc4222_enabled: true
+
+# MSC4140: Delayed events (call participation signaling)
+max_event_delay_duration: 24h
+
+# Rate limits tuned for MatrixRTC (E2EE key sharing + heartbeats)
+rc_message:
+  per_second: 0.5
+  burst_count: 30
+
+rc_delayed_event_mgmt:
+  per_second: 1
+  burst_count: 20
+
+# Bridges (appservices)
+app_service_config_files:
+  - /data/mautrix-telegram-registration.yaml

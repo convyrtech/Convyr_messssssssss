@@ -1,0 +1,27 @@
+# LiveKit SFU configuration for Convyr Messenger
+# NOTE: This is a TEMPLATE. deploy-calls.sh runs envsubst to inject secrets.
+
+port: 7880
+
+rtc:
+  # ICE/TCP fallback for clients behind UDP-blocking firewalls
+  tcp_port: 7881
+  # UDP mux — single port for all WebRTC media (sufficient for 1 vCPU / ≤100 users)
+  udp_port: 7882
+  # Manual external IP (Docker bridge can't auto-detect via STUN)
+  use_external_ip: false
+  node_ip: ${SERVER_IP}
+
+# API key/secret pair for JWT authentication
+keys:
+  ${LIVEKIT_KEY}: ${LIVEKIT_SECRET}
+
+# Room creation controlled by lk-jwt-service, not auto
+room:
+  auto_create: false
+  empty_timeout: 300
+  departure_timeout: 20
+
+logging:
+  level: info
+  pion_level: error

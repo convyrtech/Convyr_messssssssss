@@ -1,0 +1,6 @@
+# Локальные временные файлы
+tmp_config.json
+*.log
+
+# Serena IDE/instrumentation
+.serena/
